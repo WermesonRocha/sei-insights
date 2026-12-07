@@ -96,7 +96,7 @@
       "pendencia_curta": "Aguardando \\1 do destinatário"
     },
     {
-      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se)\\s+(?:os autos[\\s\\S]*?\\b)?(?:à|a|para)\\s+(?!(?:Portaria|Of[íi]cio|Processo|Despacho|Memorando|Nota|Documento|Contrato|Edital|Requerimento)\\b)([A-Za-zÀ-ÿ\\s\\/\\-]+?)(?:,|\\.|\\s+para|\\s*$)",
+      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se)\\s+(?:os autos[\\s\\S]*?\\b)?(?:à|a|para)\\s+(?!(?:Portaria|Of[íi]cio|Processo|Despacho|Memorando|Nota|Documento|Contrato|Edital|Requerimento|Minuta|C[óo]pia|Vers[ãa]o|conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|provid[êe]ncias?|manifesta[çc][ãa]o|parecer|delibera[çc][ãa]o|ado[çc][ãa]o|publica[çc][ãa]o|pronunciamento|aprecia[çc][ãa]o|valida[çc][ãa]o|retorno|arquivamento|assinatura|cumprimento)\\b)([A-Za-zÀ-ÿ\\s\\/\\-]+?)(?:,|\\.|\\s+para|\\s*$)",
       "situacao": "Encaminhado a \\1",
       "destino": "\\1",
       "acao_esperada": "análise e providências",

@@ -94,6 +94,9 @@ def _is_letterhead(para: str) -> bool:
     return all(_LETTERHEAD_LINE.match(ln) for ln in lines)
 
 
+_BARE_RECIPIENT_MARKER = re.compile(r"^(?:aos?|às?|ao)\s*$", re.IGNORECASE)
+
+
 def _trim_trailing_labels(resto: str) -> str:
     # Vocativo de corpo ("Senhores Fiscais ...") pode vir na mesma linha do
     # destinatário (regressão 12804.002713/2025-06) e não é destino: corta a
@@ -102,6 +105,9 @@ def _trim_trailing_labels(resto: str) -> str:
         r",?\s+(?=(?:senhor(?:es|a|as)?|prezad[oa]s?|caros?|ilmo|ilma)\b)",
         resto, maxsplit=1, flags=re.IGNORECASE,
     )[0]
+    # Marcador de destinatário solto no fim ("... - COSIS Ao") quando a próxima
+    # linha de destinatário veio em parágrafo separado.
+    resto = re.sub(r"(?:\s+)(?:Aos?|Às?|Ao)\s*$", "", resto, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", resto).strip(" \t.,;:")
 
 
@@ -117,8 +123,13 @@ def _recipient_from_paragraph(para: str) -> str:
     # Despachos com mais de um destinatário trazem várias linhas `À ...`;
     # sem esta quebra elas viravam uma frase só, com os `À` do meio e o
     # assunto grudados no destino (regressão 12804.000730/2026-75).
-    partes = [_trim_trailing_labels(p) for p in _RECIPIENT_LINE.split(resto)]
-    return DESTINATARIOS_SEP.join(p for p in partes if p)
+    partes = []
+    for p in _RECIPIENT_LINE.split(resto):
+        p = _trim_trailing_labels(p)
+        if not p or _BARE_RECIPIENT_MARKER.match(p):
+            continue
+        partes.append(p)
+    return DESTINATARIOS_SEP.join(partes)
 
 
 def _split_body(text: str, conhece_unidade=None) -> tuple[str, str]:
