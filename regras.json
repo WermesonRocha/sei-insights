@@ -96,11 +96,11 @@
       "pendencia_curta": "Aguardando \\1 do destinatário"
     },
     {
-      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se|encaminho|remeto)\\s+(?:os\\s+autos\\s+)?para\\s+((?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o)(?:\\s+e\\s*,?\\s*(?:se\\s+de\\s+acordo\\s*,?\\s*)?(?:para\\s+)?(?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o))?(?:\\s+quanto\\s+[\\s\\S]{0,120}?)?)(?=\\s*,\\s*(?:bem\\s+como|e\\s+para|para\\s+que|visando)|\\.|\\s*$)",
+      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se|encaminho|remeto)\\s+(?:os\\s+autos\\s+)?para\\s+((?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o)(?:\\s+e\\s*,?\\s*(?:se\\s+de\\s+acordo\\s*,?\\s*)?(?:para\\s+)?(?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o))?)(\\s+quanto\\s+[\\s\\S]{0,120}?)?(?=\\s*,\\s*(?:bem\\s+como|e\\s+para|para\\s+que|visando)|\\.|\\s*$)",
       "situacao": "Encaminhado para \\1",
       "destino": "",
-      "acao_esperada": "\\1",
-      "pendencia_curta": "Aguardando \\1"
+      "acao_esperada": "\\1\\2",
+      "pendencia_curta": "Aguardando \\1\\2"
     },
     {
       "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se)\\s+(?:os autos[\\s\\S]*?\\b)?(?:à|a|para)\\s+(?!(?:Portaria|Of[íi]cio|Processo|Despacho|Memorando|Nota|Documento|Contrato|Edital|Requerimento|Minuta|C[óo]pia|Vers[ãa]o|conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|provid[êe]ncias?|manifesta[çc][ãa]o|parecer|delibera[çc][ãa]o|ado[çc][ãa]o|publica[çc][ãa]o|pronunciamento|aprecia[çc][ãa]o|valida[çc][ãa]o|retorno|arquivamento|assinatura|cumprimento)\\b)([A-Za-zÀ-ÿ\\s\\/\\-]+?)(?:,|\\.|\\s+para|\\s*$)",
