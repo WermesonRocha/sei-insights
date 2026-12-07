@@ -75,7 +75,7 @@
       "pendencia_curta": "Aguardando retorno do destinatário"
     },
     {
-      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|en[ -]*caminho|remete[ -]*se|remetem[ -]*se|remeto)[\\s\\S]{0,160}?(?:à|a|para)\\s+([A-Za-zÀ-ÿ][\\wÀ-ÿ\\s/()º°+\\-]{2,80}?)\\s*,\\s*para\\s+((?:ciência|conhecimento|análise|avaliação|deliberação|manifestação|validação|adoção|providências?|apreciação|publicação|pronunciamento)\\b[^.\\n]*?)(?:,|\\.|\\s+quanto a|\\s+quanto à|\\s+sobre|\\s+acerca|\\s+(?:da|do|de|das|dos)\\b|\\s*$)",
+      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|en[ -]*caminho|remete[ -]*se|remetem[ -]*se|remeto)[\\s\\S]{0,160}?(?:à|a|para)\\s+([A-Za-zÀ-ÿ][\\wÀ-ÿ\\s/()º°+\\-]{2,80}?)\\s*,\\s*para\\s+((?:ciência|conhecimento|análise|avaliação|deliberação|manifestação|validação|adoção|providências?|apreciação|publicação|pronunciamento)\\b[^.\\n]*?)(?:\\.|\\s+quanto\\s+(?:a|à)|\\s+sobre|\\s+acerca|\\s+(?:da|do|das|dos)\\b|\\s+de(?!\\s+acordo\\b)\\b|\\s*$)",
       "situacao": "Encaminhado a \\2",
       "destino": "\\1",
       "acao_esperada": "\\2",
@@ -96,7 +96,7 @@
       "pendencia_curta": "Aguardando \\1 do destinatário"
     },
     {
-      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se|encaminho|remeto)\\s+(?:os\\s+autos\\s+)?para\\s+((?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o)(?:\\s+e\\s*,?\\s*(?:se\\s+de\\s+acordo\\s*,?\\s*)?(?:para\\s+)?(?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o))?)(\\s+quanto\\s+[\\s\\S]{0,120}?)?(?=\\s*,\\s*(?:bem\\s+como|e\\s+para|para\\s+que|visando)|\\.|\\s*$)",
+      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se|encaminho|remeto)\\s+(?:os\\s+autos\\s+)?para\\s+((?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o)(?:\\s+e\\s*,?\\s*(?:se\\s+de\\s+acordo\\s*,?\\s*)?(?:para\\s+)?(?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o))?)((?:\\s*,?\\s*(?:especialmente|em\\s+especial)\\s+)?quanto\\s+[\\s\\S]{0,220}?)?(?=\\s*,\\s*(?:bem\\s+como|e\\s+para|para\\s+que|visando|mediante|observando)|\\.|\\s*$)",
       "situacao": "Encaminhado para \\1",
       "destino": "",
       "acao_esperada": "\\1\\2",
