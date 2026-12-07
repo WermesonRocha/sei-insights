@@ -25,14 +25,18 @@ def build_resumo(
 ) -> dict:
     por_situacao: dict[str, int] = {}
     por_status: dict[str, int] = {}
+    com_andamento = 0
     for r in rows:
         por_situacao[r.situacao] = por_situacao.get(r.situacao, 0) + 1
         por_status[r.status_coleta] = por_status.get(r.status_coleta, 0) + 1
+        if r.andamento_apos_despacho:
+            com_andamento += 1
     return {
         "data_execucao": data_execucao,
         "periodo": periodo,
         "total": len(rows),
         "novos": len(novos),
+        "com_andamento": com_andamento,
         "por_situacao": por_situacao,
         "por_status": por_status,
     }
@@ -60,6 +64,7 @@ def _write_resumo_sheet(wb, resumo: dict) -> None:
     res.cell(row=res.max_row, column=1).font = SECTION_FONT
     res.append(["Total de processos", resumo["total"]])
     res.append(["Novos", resumo["novos"]])
+    res.append(["Com andamento após o despacho", resumo["com_andamento"]])
     res.append([])
     for rotulo, counts in (
         ("Por situação", resumo["por_situacao"]),
