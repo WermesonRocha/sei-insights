@@ -439,3 +439,52 @@ class RulesEngine:
             pendencia_curta=_expand_destino(result.pendencia_curta, effective),
         )
         return result
+
+
+class AndamentoEngine:
+    """Motor determinístico para o Nível 2 (texto de documento posterior).
+
+    Diferente do RulesEngine (que classifica despacho e extrai destinatário),
+    aqui só importa responder "o que este documento indica" como string.
+    """
+
+    def __init__(self, config: Optional[dict] = None) -> None:
+        self.config = config or {}
+        self.rules = self.config.get("regras", [])
+
+    @classmethod
+    def from_file(cls, path: Path) -> "AndamentoEngine":
+        with path.open(encoding="utf-8") as fh:
+            return cls(json.load(fh))
+
+    def classify(
+        self,
+        text: str,
+        *,
+        data: str = "",
+        serie: str = "",
+        titulo: str = "",
+    ) -> str:
+        normalized = re.sub(r"\s+", " ", text or "").strip()
+        for rule in self.rules:
+            pattern = rule.get("pattern")
+            if not pattern:
+                continue
+            m = re.search(pattern, normalized, re.IGNORECASE)
+            if not m:
+                continue
+            template = rule.get("andamento", "")
+            try:
+                rendered = m.expand(template)
+            except (re.error, IndexError):
+                rendered = template
+            # substitui grupos nomeados no formato {nome} (além de {data/serie/titulo})
+            for name, value in m.groupdict().items():
+                if value is not None:
+                    rendered = rendered.replace("{" + name + "}", value)
+            return (
+                rendered.replace("{data}", data or "(sem data)")
+                .replace("{serie}", serie or "Documento")
+                .replace("{titulo}", titulo or serie or "Documento")
+            )
+        return ""
