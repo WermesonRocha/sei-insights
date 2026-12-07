@@ -27,9 +27,12 @@ A cada execução o programa:
 3. localiza o **último Despacho** da árvore de documentos e extrai o texto dele;
 4. **interpreta** o despacho com regras determinísticas e classifica a
    **situação atual** e a **pendência**;
-5. grava uma **planilha XLSX** (fonte da verdade) com uma linha por processo e
+5. calcula o **andamento após o despacho** (janela pós-despacho: eventos na árvore,
+   até 2 leituras de documentos posteriores e delta com o snapshot anterior) e
+   preenche a coluna `andamento_apos_despacho` (sem alterar a `situacao`);
+6. grava uma **planilha XLSX** (fonte da verdade) com uma linha por processo e
    uma aba **Resumo da última execução**;
-6. reconstrói o banco **SQLite** como espelho exato da planilha.
+7. reconstrói o banco **SQLite** como espelho exato da planilha.
 
 ## Começando
 
@@ -88,6 +91,8 @@ python -m sei_insights --min-delay 3 --max-delay 7 --force
 
 - **`sei_insights.xlsx`** (ou o caminho de `--saida`) — a fonte da verdade, com
   a aba principal (uma linha por processo) e a aba **Resumo da última execução**.
+  Inclui a coluna `andamento_apos_despacho` (o que aconteceu depois do despacho
+  lido; vazia quando não há evento detectado), sem alterar a `situacao`.
   As colunas e o significado de cada uma estão em
   [Operação](docs/operacao.md#as-colunas-da-planilha).
 - **`.state/sei_insights.sqlite3`** — espelho exato da planilha, reconstruído a
@@ -104,7 +109,9 @@ versionados**.
 | `pyproject.toml`                         | Metadados do pacote e comando `sei-insights`.                     |
 | `src/sei_insights/cli.py`                | CLI e orquestração (argumentos, `build_rows`, espelho).           |
 | `src/sei_insights/config/`               | Configuração central (caminhos, padrões) e motor de regras.       |
-| `regras.json`                            | Lista ordenada de regras de classificação (editável).             |
+| `regras.json`                            | Lista ordenada de regras de classificação do despacho (editável). |
+| `eventos.json`                           | Regras da janela pós-despacho (árvore) e cumprimentos (delta).    |
+| `regras_andamento.json`                  | Regras de texto para documentos posteriores (Nível 2).            |
 | `src/sei_insights/clients/`              | Pesquisa pública, paginação, dedupe, CAPTCHA e rate limit.        |
 | `src/sei_insights/documents/`            | Árvore de documentos e extração de texto do PDF.                  |
 | `src/sei_insights/storage/`              | Espelho SQLite e geração da planilha XLSX.                        |

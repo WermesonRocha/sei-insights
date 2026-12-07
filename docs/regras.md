@@ -5,6 +5,29 @@ classificação é 100% determinística: expressões regulares mais texto escrit
 mão. **Nada que não esteja no texto do despacho (nem no `regras.json`) entra na
 planilha.** Não há IA, modelo de linguagem nem consulta a sistema externo.
 
+## Andamento após o despacho (nova coluna)
+
+Além da `situacao` (baseada no último despacho lido), o pipeline calcula
+`andamento_apos_despacho` de forma determinística. A coluna é **aditiva**: não
+altera `situacao`, `destino` nem a ordem/prioridade do `regras.json`.
+
+- **`eventos.json`** (raiz): controla a janela pós-despacho.
+  - `regras_arvore`: regras conclusivas (Nível 1, sem download), avaliadas do nó
+    mais recente ao mais antigo; campos como `campo` (`titulo`/`serie`), `pattern`,
+    `somente_restrito` e `andamento` (template com `{data}/{serie}/{titulo}`).
+  - `series_ignoradas`: séries não textuais ignoradas na seleção do Nível 2.
+  - `limite_downloads`: máximo de documentos posteriores baixados por processo (padrão 2).
+  - `cumprimentos`: whitelist do Nível 3 (delta). Cada regra exige
+    `quando_situacao_anterior` e (`quando_andamento_contem` ou `quando_ha_evento`),
+    e define `resultado` (template; pode usar `{andamento_base}`, `{data}`).
+- **`regras_andamento.json`** (raiz): regras de texto do Nível 2 (mesma ideia de
+  regex + template), usadas só quando o Nível 1 não decide. O campo `andamento`
+  aceita backreferences de regex e placeholders `{data}/{serie}/{titulo}`.
+
+Quando não há evento detectado, a coluna fica vazia. Casos ambíguos/restritos
+usam fallback honesto (ex.: `Documento novo: <série> (data)` / sufixo
+`(restrito)`, `(texto não lido)`, `(leitura falhou)`).
+
 ## Como o motor decide
 
 1. O texto é separado em **cabeçalho** e **corpo**. Só o **corpo** alimenta as

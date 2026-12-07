@@ -17,7 +17,8 @@ busca por unidade + período (+ 3 tipos de pesquisa marcados)
   → para cada processo:
         página pública → árvore de documentos → último Despacho
         → download do documento público → extração de texto (pypdf)
-        → motor de regras (regras.json) → linha da planilha
+        → motor de regras (regras.json) → situacao/pendência
+        → janela pós-despacho (árvore + até 2 leituras + delta) → andamento_apos_despacho
   → grava a planilha XLSX (aba principal + Resumo da última execução)
   → reconstrói o SQLite como espelho exato da planilha
 ```
@@ -121,14 +122,39 @@ existe porque o script não pode afirmar sozinho que o processo não andou mais.
 Termo que **não** seja o último documento não dispara a detecção — o processo
 seguiu em andamento.
 
-## 7. Download e texto
+## 7. Andamento após o despacho
+
+Depois de classificar o despacho lido, o programa olha a **janela pós-despacho**:
+os nós da árvore posteriores ao despacho realmente lido (posição primária; empate
+por data com `_data_ordem`). A coluna `andamento_apos_despacho` é preenchida de
+forma determinística, sem alterar a `situacao`:
+
+1. **Nível 1 — árvore (sem download):** regras conclusivas do `eventos.json`
+   (ex.: `Termo de Encerramento` na janela, devolução/retorno, novo despacho
+   restrito). Se casar, para aqui.
+2. **Nível 2 — leitura limitada:** só se o Nível 1 não decidiu. Baixa até 2
+   documentos posteriores selecionáveis/com potencial de texto, extrai texto e
+   classifica com `regras_andamento.json`. Sem texto/sem match/erro de download,
+   vira fallback honesto (`Documento novo: <série> (data)`, com sufixo quando
+   aplicável).
+3. **Nível 3 — delta:** compara a `situacao` anterior do snapshot com o andamento
+   detectado (whitelist `cumprimentos` no `eventos.json`) para marcar
+   cumprimento quando fizer sentido (ex.: `cumprido: ...`).
+
+Sem evento posterior, a coluna fica vazia. Rotas especiais (`Encerrado` como
+último nó, `Sem despacho público`, erro) mantêm a coluna vazia; `Texto não
+extraível (digitalizado?)` ainda calcula a janela. O cache inclui a assinatura da
+janela, então um documento novo posterior invalida o cache (com no máximo 2
+downloads extras nessa execução).
+
+## 8. Download e texto
 
 É baixado **somente** o documento do último Despacho, usando a sessão/cookies do
 navegador, com pausas, retry e verificação de SHA-256. O texto é extraído com
 `pypdf`; se o PDF não tiver camada de texto (digitalizado), a situação é
 `Texto não extraível (digitalizado?)` — sem OCR nesta versão.
 
-## 8. Classificação
+## 9. Classificação
 
 O texto é normalizado e testado contra a lista ordenada de regras de
 `regras.json`. A primeira que casar vence e produz `situacao`, `destino`,
@@ -137,7 +163,7 @@ limpa a situação vira `Em <destino>`; caso contrário, vale o fallback
 (`Verificar manualmente`). Os detalhes estão em
 [Regras e classificação](regras.md).
 
-## 9. Persistência
+## 10. Persistência
 
 Gera a planilha XLSX (`report.py`) e reconstrói o SQLite **por inteiro**
 (`mirror.py`), como espelho exato das linhas da planilha. A planilha é a fonte
