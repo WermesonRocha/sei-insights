@@ -1167,3 +1167,64 @@ class UnidadeVagaTest(unittest.TestCase):
         )
         self.assertEqual(r.situacao, "Arquivado")
         self.assertEqual(r.destino, "")
+
+
+    def test_encaminhamento_conhecimento_e_providencias_com_especialmente_quanto(self):
+        """Caso real 12600.001180/2026-12: ação composta + 'especialmente quanto'
+        não deve ser truncada nem capturar trecho interno como destino."""
+        r = self.ENGINE.classify(
+            "MINISTÉRIO DAS MULHERES\nSecretaria-Executiva\n"
+            "Subsecretaria de Gestão e Administração\n\n"
+            "DESPACHO\n\n"
+            "À Coordenação de Contratações e Logística\n"
+            "C/c: À Coordenação-Geral de Administração e Tecnologia da Informação\n\n"
+            "Diante do exposto, encaminham-se os autos para conhecimento e "
+            "providências, especialmente quanto ao levantamento, à revisão e, se "
+            "necessário, à atualização das demandas de aquisições e contratações "
+            "previstas para 2027, mediante preenchimento da Planilha de Alteração "
+            "do PCA 2027, observando-se o prazo interno."
+        )
+        self.assertEqual(r.situacao, "Encaminhado para conhecimento e providências")
+        self.assertEqual(r.destino, "Coordenação de Contratações e Logística")
+        self.assertEqual(
+            r.acao_esperada,
+            "conhecimento e providências, especialmente quanto ao levantamento, "
+            "à revisão e, se necessário, à atualização das demandas de aquisições "
+            "e contratações previstas para 2027",
+        )
+        self.assertEqual(
+            r.pendencia_curta,
+            "Aguardando conhecimento e providências, especialmente quanto ao "
+            "levantamento, à revisão e, se necessário, à atualização das demandas "
+            "de aquisições e contratações previstas para 2027",
+        )
+
+    def test_encaminhamento_para_apreciacao_e_caso_esteja_de_acordo(self):
+        """Caso real 21260.004226/2026-36: ação com 'e, caso esteja de acordo, ...'
+        não deve truncar em 'apreciação e'."""
+        r = self.ENGINE.classify(
+            "MINISTÉRIO DAS MULHERES\nSecretaria-Executiva\n"
+            "Subsecretaria de Gestão e Administração\n"
+            "Coordenação-Geral de Administração e Tecnologia da Informação\n"
+            "Coordenação de Tecnologia da Informação\n\n"
+            "DESPACHO\n\n"
+            "À Secretaria-Executiva Adjunta\n"
+            "C/c: Subsecretaria de Gestão e Administração\n\n"
+            "Nesse sentido encaminham-se os autos à Secretaria-Executiva Adjunta, "
+            "na qualidade de Gestora de Segurança da Informação, para apreciação e, "
+            "caso esteja de acordo, assinatura e expedição do referido Ofício "
+            "Circular e do Informe."
+        )
+        self.assertEqual(
+            r.situacao,
+            "Encaminhado a apreciação e, caso esteja de acordo, assinatura e expedição",
+        )
+        self.assertEqual(r.destino, "Secretaria-Executiva Adjunta")
+        self.assertEqual(
+            r.acao_esperada,
+            "apreciação e, caso esteja de acordo, assinatura e expedição",
+        )
+        self.assertEqual(
+            r.pendencia_curta,
+            "Aguardando apreciação e, caso esteja de acordo, assinatura e expedição do destinatário",
+        )
