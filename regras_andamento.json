@@ -1,0 +1,16 @@
+{
+  "regras": [
+    {
+      "pattern": "cumprid[oa]|atendid[oa]|provid[êe]ncia(?:s)?\\s+(?:adotad|realizad|tomad)|encaminhad[oa]\\s+conforme",
+      "andamento": "Documento posterior indica cumprimento/providência ({data})"
+    },
+    {
+      "pattern": "devolv(?:o|emos|e-se|ido)|encaminho\\s+de\\s+volta|retorno\\s+d[eo]s?\\s+autos",
+      "andamento": "Retorno/devolução indicada no documento ({data})"
+    },
+    {
+      "pattern": "assina(?:do|da|tura)|assino",
+      "andamento": "Documento posterior com assinatura ({data})"
+    }
+  ]
+}

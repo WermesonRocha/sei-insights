@@ -8,16 +8,18 @@ from sei_insights.cli import (_date_window, analyze_process, build_rows,
                               log_discovered, log_summary, now_str,
                               parse_arguments)
 from sei_insights.clients.sei_client import ProcessResult, PublicDocument
-from sei_insights.config.rules import RulesEngine
+from sei_insights.config.rules import AndamentoEngine, RulesEngine
+from sei_insights.documents.janela import assinatura_janela
 from sei_insights.storage.mirror import ProcessRow, despacho_hash
 
 
-def row(numero: str, situacao: str = "Na CTI", hash_: str = "h") -> ProcessRow:
+def row(numero: str, situacao: str = "Na CTI", hash_: str = "h", andamento: str = "") -> ProcessRow:
     return ProcessRow(
         numero=numero, data_execucao="2026-09-21 10:00:00",
         data_ultimo_despacho="15/09/2026",
         situacao=situacao, destino="", acao_esperada="", pendencia_curta="",
         link_process="u", status_coleta="concluído", hash_ultimo_despacho=hash_,
+        andamento_apos_despacho=andamento,
     )
 
 
@@ -81,6 +83,19 @@ class BuildRowsTest(unittest.TestCase):
         self.assertEqual(calls, ["001"])  # analyze chamado para obter hash
         self.assertEqual(rows[0].situacao, "Cache")  # mas situação do cache preservada
         self.assertEqual(rows[0].data_ultimo_despacho, "15/09/2026")  # dados originais preservados
+        self.assertEqual(novos, [])
+
+    def test_cache_hit_preserva_andamento(self):
+        calls = []
+
+        def analyze(p, prev, force, now):
+            calls.append(p.number)
+            return row(p.number, "Cache", prev.hash_ultimo_despacho if prev else "h", "andamento antigo")
+
+        previous = {"001": row("001", "Guardada", "h", "andamento antigo")}
+        rows, novos = build_rows(previous, [pr("001")], analyze, False, now_str())
+        self.assertEqual(calls, ["001"])
+        self.assertEqual(rows[0].andamento_apos_despacho, "andamento antigo")
         self.assertEqual(novos, [])
 
     def test_erro_vira_linha_nao_bloqueia(self):
@@ -380,7 +395,7 @@ class FallbackDespachoRestritoTest(unittest.TestCase):
             client = self._client(tmp, publicos={"100002"})
             r = analyze_process(client, self.p, None, False, self.NOW, self.rules)
         self.assertEqual(r.hash_ultimo_despacho,
-                         despacho_hash("100003|15/09/2026"))
+                         despacho_hash("100003|15/09/2026|3:16/09/2026"))
 
     def test_processo_que_nao_andou_nao_baixa_de_novo_mesmo_com_fallback(self):
         """Segunda execução do mesmo processo: cache, sem tocar na rede."""
@@ -537,10 +552,11 @@ class DespachoRestritoSemCheckboxTest(unittest.TestCase):
             client = self._client(tmp, TREE_DESPACHO_RESTRITO_SEM_CHECKBOX)
             r = analyze_process(client, self.p, None, False, self.NOW, self.rules)
 
+        # assinatura_janela da árvore restrita => "3:16/09/2026" (último nó: Ofício 100004)
         self.assertEqual(r.hash_ultimo_despacho,
-                         despacho_hash("restrito|15/09/2026"))
+                         despacho_hash("restrito|15/09/2026|3:16/09/2026"))
         self.assertNotEqual(r.hash_ultimo_despacho,
-                            despacho_hash("100002|10/09/2026"))
+                            despacho_hash("100002|10/09/2026|3:16/09/2026"))
 
     def test_hash_identico_na_segunda_execucao_da_no_cache(self):
         """A correção não pode ter quebrado o cache."""
@@ -590,7 +606,8 @@ class AnalyzePipelineTest(unittest.TestCase):
     def setUp(self):
         self.rules = rules_deterministicas()
         self.p = pr("21260.003436/2026-15")
-        self.h100003 = despacho_hash("100003|15/09/2026")
+        # assinatura_janela(TREE_WITH_DESPACHO) => "3:16/09/2026" (último nó: Ofício 100004)
+        self.h100003 = despacho_hash("100003|15/09/2026|3:16/09/2026")
 
     def _client(self, tmp, html, b64, download_err=None, despacho_link=True):
         return FakeClient(
@@ -718,6 +735,79 @@ TREE_ENCERRADA_COM_OFICIO_DEPOIS = """
   </ul>
 </div>
 """
+
+
+class AndamentoPosDespachoTest(unittest.TestCase):
+    NOW = "2026-09-22 10:00:00"
+
+    def setUp(self):
+        self.rules = rules_deterministicas()
+        self.andamento = AndamentoEngine({"regras": []})
+        self.eventos = {
+            "limite_downloads": 2,
+            "series_ignoradas": [],
+            "regras_arvore": [
+                {"campo": "titulo", "pattern": "Devolu[cç][aã]o|Retorno",
+                 "andamento": "Retorno/devolução recebida ({data})"},
+            ],
+            "cumprimentos": [],
+        }
+        self.p = pr("21260.003436/2026-15")
+
+    def test_detecta_retorno_na_janela(self):
+        html = """
+        <div class="infraArvore"><ul>
+          <li><input type="checkbox" value="100003"><span class="infraLabel">Despacho 100003 - 15/09/2026</span></li>
+          <li><input type="checkbox" value="100010"><span class="infraLabel">Devolução 100010 - 01/10/2026</span></li>
+        </ul></div>
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            client = FakeClient(html=html, docs=docs_correlacionados(),
+                                pdf_path=temp_pdf(tmp, "d.pdf", PDF_WITH_TEXT_B64),
+                                despacho_link=True)
+            r = analyze_process(client, self.p, None, False, self.NOW, self.rules,
+                                self.eventos, self.andamento)
+        self.assertEqual(r.situacao, "SCIENTIA CIENCIA")
+        self.assertEqual(r.andamento_apos_despacho, "Retorno/devolução recebida (01/10/2026)")
+
+    def test_sem_evento_posterior_coluna_vazia(self):
+        html = """
+        <div class="infraArvore"><ul>
+          <li><input type="checkbox" value="100001"><span class="infraLabel">Processo Administrativo</span></li>
+          <li><input type="checkbox" value="100002"><span class="infraLabel">Despacho 100002 - 10/09/2026</span></li>
+          <li><input type="checkbox" value="100003"><span class="infraLabel">Despacho 100003 - 15/09/2026</span></li>
+        </ul></div>
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            client = FakeClient(html=html, docs=docs_correlacionados(),
+                                pdf_path=temp_pdf(tmp, "d.pdf", PDF_WITH_TEXT_B64),
+                                despacho_link=True)
+            r = analyze_process(client, self.p, None, False, self.NOW, self.rules,
+                                self.eventos, self.andamento)
+        self.assertEqual(r.andamento_apos_despacho, "")
+
+    def test_erro_no_download_da_janela_nao_quebra_linha(self):
+        html = """
+        <div class="infraArvore"><ul>
+          <li><input type="checkbox" value="100003"><span class="infraLabel">Despacho 100003 - 15/09/2026</span></li>
+          <li><input type="checkbox" value="100010"><span class="infraLabel">Ofício 100010 - 01/10/2026</span></li>
+        </ul></div>
+        """
+
+        class FalhaJanelaClient(FakeClient):
+            def download_despacho(self, process_number, numero, serie):
+                if numero == "100010":
+                    raise RuntimeError("boom janela")
+                return super().download_despacho(process_number, numero, serie)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            client = FalhaJanelaClient(html=html, docs=docs_correlacionados(),
+                                       pdf_path=temp_pdf(tmp, "d.pdf", PDF_WITH_TEXT_B64),
+                                       despacho_link=True)
+            r = analyze_process(client, self.p, None, False, self.NOW, self.rules,
+                                self.eventos, self.andamento)
+        self.assertEqual(r.situacao, "SCIENTIA CIENCIA")
+        self.assertIn("Documento novo: Ofício (01/10/2026)", r.andamento_apos_despacho)
 
 
 class ProcessoEncerradoTest(unittest.TestCase):

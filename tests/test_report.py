@@ -8,12 +8,14 @@ from sei_insights.storage.report import build_resumo, write_spreadsheet
 from sei_insights.storage.mirror import FIELDS, ProcessRow
 
 
-def row(numero: str, situacao: str = "Na CTI", status: str = "concluído") -> ProcessRow:
+def row(numero: str, situacao: str = "Na CTI", status: str = "concluído",
+        andamento: str = "") -> ProcessRow:
     return ProcessRow(
         numero=numero, data_execucao="29/09/2026 16:45:12",
         data_ultimo_despacho="15/09/2026",
         situacao=situacao, destino="", acao_esperada="", pendencia_curta="",
         link_process="url", status_coleta=status, hash_ultimo_despacho="h",
+        andamento_apos_despacho=andamento,
     )
 
 
@@ -37,16 +39,19 @@ class ReportTest(unittest.TestCase):
 
             principal = wb["Aba principal"]
             self.assertEqual(principal.max_row, len(rows) + 1)
-            self.assertEqual(principal.max_column, 9)
+            self.assertEqual(principal.max_column, 10)
             headers = [principal.cell(row=1, column=c).value
                        for c in range(1, principal.max_column + 1)]
             self.assertEqual(headers, [
                 "numero", "data_ultimo_despacho", "situacao",
+                "andamento_apos_despacho",
                 "destino", "acao_esperada", "pendencia_curta", "status_coleta",
                 "hash_ultimo_despacho", "link_process",
             ])
             self.assertNotIn("data_execucao", headers)
             self.assertEqual(principal.cell(row=2, column=1).value, "001")
+            # openpyxl round-trips empty strings as None; the column must be empty.
+            self.assertIn(principal.cell(row=2, column=4).value, ("", None))
             # O espelho/DB continua com data_execucao: nada foi mexido lá.
             self.assertIn("data_execucao", FIELDS)
             wb.close()
@@ -54,7 +59,8 @@ class ReportTest(unittest.TestCase):
     def test_resumo_da_ultima_execucao_em_blocos(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "resumo.xlsx"
-            rows = [row("001", "Na CTI"), row("002", "Pendente de assinatura")]
+            rows = [row("001", "Na CTI", andamento="Retorno/devolução recebida (01/10/2026)"),
+                    row("002", "Pendente de assinatura")]
             novos = [row("002", "Pendente de assinatura")]
 
             write_spreadsheet(
@@ -71,6 +77,7 @@ class ReportTest(unittest.TestCase):
             self.assertEqual(res["B3"].value, "20/08/2026 a 29/09/2026")
             self.assertEqual(_celula(res, "Total de processos"), 2)
             self.assertEqual(_celula(res, "Novos"), 1)
+            self.assertEqual(_celula(res, "Com andamento após o despacho"), 1)
             # Tabelas em colunas Rotulo|Quantidade, uma linha por categoria.
             self.assertEqual(_celula(res, "Na CTI"), 1)
             self.assertEqual(_celula(res, "Pendente de assinatura"), 1)

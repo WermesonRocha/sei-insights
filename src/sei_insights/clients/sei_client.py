@@ -1390,22 +1390,21 @@ class SeiClient:
         ) from last_error
 
     _DESPACHO_ROW_JS = """
-        () => {
-            const anchors = Array.from(document.querySelectorAll(
-                "#tblDocumentos a[onclick*='md_pesq_documento_consulta_externa.php']"
-            ));
-            const hits = anchors.filter((a) =>
-                (a.title || a.getAttribute('alt') || a.textContent || '')
-                    .toLowerCase().indexOf('despacho') !== -1
+        (numero) => {
+            const box = document.querySelector(
+                '#tblDocumentos input[type="checkbox"][value="' + numero + '"]'
             );
-            const target = hits[hits.length - 1];
-            if (!target) {
+            if (!box) {
                 return null;
             }
+            const row = box.closest('tr') || box.parentElement;
+            const anchor = row ? row.querySelector(
+                "a[onclick*='md_pesq_documento_consulta_externa.php']"
+            ) : null;
             return {
-                title: target.title || target.getAttribute('alt') || '',
-                numero: target.textContent.trim(),
-                onclick: target.getAttribute('onclick') || '',
+                title: anchor ? (anchor.title || anchor.getAttribute('alt') || '') : '',
+                numero: numero,
+                onclick: anchor ? (anchor.getAttribute('onclick') || '') : '',
             };
         }
     """
@@ -1479,6 +1478,9 @@ class SeiClient:
             numero,
         )
 
+        # Respeita o rate limiter também no fluxo modal (antes de cada download).
+        self.rate_limiter.wait()
+
         # 1. Aguarda a tabela de documentos montar.
         try:
             self.page.wait_for_selector(
@@ -1492,13 +1494,13 @@ class SeiClient:
             )
             return None
 
-        # 2. Localiza o último Despacho na tabela.
-        selected = self.page.evaluate(self._DESPACHO_ROW_JS)
+        # 2. Localiza a âncora pelo número do checkbox alvo (válido para qualquer série).
+        selected = self.page.evaluate(self._DESPACHO_ROW_JS, numero)
 
         if not selected:
             self.save_debug("despacho_sem_link_publico")
             logger.warning(
-                "Nenhum Despacho encontrado em #tblDocumentos (%s).", numero,
+                "Documento %s não encontrado/selecionável em #tblDocumentos.", numero,
             )
             return None
 

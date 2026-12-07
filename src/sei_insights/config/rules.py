@@ -94,6 +94,9 @@ def _is_letterhead(para: str) -> bool:
     return all(_LETTERHEAD_LINE.match(ln) for ln in lines)
 
 
+_BARE_RECIPIENT_MARKER = re.compile(r"^(?:aos?|às?|ao)\s*$", re.IGNORECASE)
+
+
 def _trim_trailing_labels(resto: str) -> str:
     # Vocativo de corpo ("Senhores Fiscais ...") pode vir na mesma linha do
     # destinatário (regressão 12804.002713/2025-06) e não é destino: corta a
@@ -102,6 +105,9 @@ def _trim_trailing_labels(resto: str) -> str:
         r",?\s+(?=(?:senhor(?:es|a|as)?|prezad[oa]s?|caros?|ilmo|ilma)\b)",
         resto, maxsplit=1, flags=re.IGNORECASE,
     )[0]
+    # Marcador de destinatário solto no fim ("... - COSIS Ao") quando a próxima
+    # linha de destinatário veio em parágrafo separado.
+    resto = re.sub(r"(?:\s+)(?:Aos?|Às?|Ao)\s*$", "", resto, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", resto).strip(" \t.,;:")
 
 
@@ -117,8 +123,13 @@ def _recipient_from_paragraph(para: str) -> str:
     # Despachos com mais de um destinatário trazem várias linhas `À ...`;
     # sem esta quebra elas viravam uma frase só, com os `À` do meio e o
     # assunto grudados no destino (regressão 12804.000730/2026-75).
-    partes = [_trim_trailing_labels(p) for p in _RECIPIENT_LINE.split(resto)]
-    return DESTINATARIOS_SEP.join(p for p in partes if p)
+    partes = []
+    for p in _RECIPIENT_LINE.split(resto):
+        p = _trim_trailing_labels(p)
+        if not p or _BARE_RECIPIENT_MARKER.match(p):
+            continue
+        partes.append(p)
+    return DESTINATARIOS_SEP.join(partes)
 
 
 def _split_body(text: str, conhece_unidade=None) -> tuple[str, str]:
@@ -439,3 +450,52 @@ class RulesEngine:
             pendencia_curta=_expand_destino(result.pendencia_curta, effective),
         )
         return result
+
+
+class AndamentoEngine:
+    """Motor determinístico para o Nível 2 (texto de documento posterior).
+
+    Diferente do RulesEngine (que classifica despacho e extrai destinatário),
+    aqui só importa responder "o que este documento indica" como string.
+    """
+
+    def __init__(self, config: Optional[dict] = None) -> None:
+        self.config = config or {}
+        self.rules = self.config.get("regras", [])
+
+    @classmethod
+    def from_file(cls, path: Path) -> "AndamentoEngine":
+        with path.open(encoding="utf-8") as fh:
+            return cls(json.load(fh))
+
+    def classify(
+        self,
+        text: str,
+        *,
+        data: str = "",
+        serie: str = "",
+        titulo: str = "",
+    ) -> str:
+        normalized = re.sub(r"\s+", " ", text or "").strip()
+        for rule in self.rules:
+            pattern = rule.get("pattern")
+            if not pattern:
+                continue
+            m = re.search(pattern, normalized, re.IGNORECASE)
+            if not m:
+                continue
+            template = rule.get("andamento", "")
+            try:
+                rendered = m.expand(template)
+            except (re.error, IndexError):
+                rendered = template
+            # substitui grupos nomeados no formato {nome} (além de {data/serie/titulo})
+            for name, value in m.groupdict().items():
+                if value is not None:
+                    rendered = rendered.replace("{" + name + "}", value)
+            return (
+                rendered.replace("{data}", data or "(sem data)")
+                .replace("{serie}", serie or "Documento")
+                .replace("{titulo}", titulo or serie or "Documento")
+            )
+        return ""

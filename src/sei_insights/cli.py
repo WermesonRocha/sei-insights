@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -9,7 +10,8 @@ from typing import Callable, Optional
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
 
 from sei_insights.config import (
-    STATE_DIR, DATABASE_PATH, REGRAS_JSON, DEFAULT_ORGAO, DEFAULT_UNIDADE,
+    STATE_DIR, DATABASE_PATH, REGRAS_JSON, EVENTOS_JSON, REGRAS_ANDAMENTO_JSON,
+    DEFAULT_ORGAO, DEFAULT_UNIDADE,
     DEFAULT_DIAS, DEFAULT_MIN_DELAY, DEFAULT_MAX_DELAY, DEFAULT_SAIDA,
     DEFAULT_TIMEOUT_MS,
 )
@@ -17,7 +19,8 @@ from sei_insights.storage.report import build_resumo, write_spreadsheet
 from sei_insights.clients.sei_client import ProcessResult, SeiClient
 from sei_insights.storage.mirror import MirrorStore, ProcessRow, despacho_hash
 from sei_insights.clients.rate_limit import RateLimiter
-from sei_insights.config.rules import RulesEngine
+from sei_insights.config.rules import AndamentoEngine, RulesEngine
+from sei_insights.documents.janela import assinatura_janela, detectar_andamento_apos_despacho
 from sei_insights.documents.text_ing import extract_text_from_pdf
 from sei_insights.documents.tree import (
     despachos_ordenados, parse_tree, processo_encerrado,
@@ -136,6 +139,7 @@ def build_rows(
                         situacao=prev.situacao, destino=prev.destino, acao_esperada=prev.acao_esperada,
                         pendencia_curta=prev.pendencia_curta, link_process=p.url,
                         status_coleta="concluído (cache)", hash_ultimo_despacho=prev.hash_ultimo_despacho,
+                        andamento_apos_despacho=prev.andamento_apos_despacho,
                     )
                 else:
                     # Hash mudou (novo despacho): usa análise fresca
@@ -147,6 +151,7 @@ def build_rows(
                     situacao="Erro / retry", destino="", acao_esperada="",
                     pendencia_curta="", link_process=p.url,
                     status_coleta=f"erro: {exc}", hash_ultimo_despacho="",
+                    andamento_apos_despacho="",
                 )
         else:
             try:
@@ -158,6 +163,7 @@ def build_rows(
                     situacao="Erro / retry", destino="", acao_esperada="",
                     pendencia_curta="", link_process=p.url,
                     status_coleta=f"erro: {exc}", hash_ultimo_despacho="",
+                    andamento_apos_despacho="",
                 )
         rows.append(row)
         if prev is None:
@@ -217,6 +223,8 @@ def analyze_process(
     force: bool,
     now: str,
     rules: RulesEngine,
+    eventos: Optional[dict] = None,
+    andamento_engine: Optional[AndamentoEngine] = None,
 ) -> ProcessRow:
     """Pipeline completo de análise de um processo público.
 
@@ -265,6 +273,7 @@ def analyze_process(
                 pendencia_curta=prev.pendencia_curta,
                 link_process=p.url, status_coleta="concluído (cache)",
                 hash_ultimo_despacho=novo_hash,
+                andamento_apos_despacho="",
             )
         logger.info(
             "Processo %s: último documento é o Termo de Encerramento de "
@@ -281,6 +290,7 @@ def analyze_process(
             pendencia_curta="Confirmar o encerramento do processo no SEI",
             link_process=p.url, status_coleta="concluído",
             hash_ultimo_despacho=novo_hash,
+            andamento_apos_despacho="",
         )
 
     candidatos = despachos_ordenados(nodes)
@@ -308,6 +318,7 @@ def analyze_process(
             situacao="Sem despacho público", destino="", acao_esperada="",
             pendencia_curta="", link_process=p.url,
             status_coleta="concluído", hash_ultimo_despacho="",
+            andamento_apos_despacho="",
         )
 
     # A identidade do cache é a do Despacho MAIS RECENTE, não a do que acabar
@@ -318,7 +329,8 @@ def analyze_process(
     # Despachos com checkbox o formato fica idêntico ao de sempre, então o
     # cache dos processos já coletados não é invalidado por esta mudança.
     mais_recente = candidatos[0]
-    identificador = f"{mais_recente.numero or 'restrito'}|{mais_recente.data}"
+    sig = assinatura_janela(nodes)
+    identificador = f"{mais_recente.numero or 'restrito'}|{mais_recente.data}|{sig}"
     novo_hash = despacho_hash(identificador)
 
     if prev is not None and not force and prev.hash_ultimo_despacho == novo_hash:
@@ -330,6 +342,7 @@ def analyze_process(
             acao_esperada=prev.acao_esperada, pendencia_curta=prev.pendencia_curta,
             link_process=p.url, status_coleta="concluído (cache)",
             hash_ultimo_despacho=novo_hash,
+            andamento_apos_despacho=prev.andamento_apos_despacho,
         )
 
     # O download é por CLIQUE no link da árvore do SEI (download_despacho).
@@ -359,6 +372,7 @@ def analyze_process(
             situacao="Sem despacho público", destino="", acao_esperada="",
             pendencia_curta="", link_process=p.url,
             status_coleta="concluído", hash_ultimo_despacho="",
+            andamento_apos_despacho="",
         )
 
     if lido is not mais_recente:
@@ -384,6 +398,13 @@ def analyze_process(
             lido.data or "(sem data)",
         )
 
+    andamento_apos_despacho = ""
+    if eventos is not None and andamento_engine is not None:
+        andamento_apos_despacho = detectar_andamento_apos_despacho(
+            nodes, lido, prev=prev, eventos=eventos,
+            andamento_engine=andamento_engine, client=client, process_number=p.number,
+        )
+
     path, _, _ = result
     text = extract_text_from_pdf(path)
 
@@ -403,6 +424,7 @@ def analyze_process(
         situacao=situacao, destino=destino, acao_esperada=acao_esperada,
         pendencia_curta=pendencia_curta, link_process=p.url,
         status_coleta="concluído", hash_ultimo_despacho=novo_hash,
+        andamento_apos_despacho=andamento_apos_despacho,
     )
 
 
@@ -418,6 +440,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         previous = store.load_snapshot()
         now = now_str()
         rules = RulesEngine.from_file(REGRAS_JSON)
+        eventos = json.loads(Path(EVENTOS_JSON).read_text(encoding="utf-8")) if Path(EVENTOS_JSON).exists() else {"regras_arvore": [], "cumprimentos": [], "series_ignoradas": [], "limite_downloads": 2}
+        andamento_engine = AndamentoEngine.from_file(REGRAS_ANDAMENTO_JSON) if Path(REGRAS_ANDAMENTO_JSON).exists() else AndamentoEngine({})
         rate_limiter = RateLimiter(args.min_delay, args.max_delay)
         inicio, fim = _date_window(args, datetime.now())
 
@@ -436,7 +460,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
                 def analyze(p: ProcessResult, prev: Optional[ProcessRow],
                             force: bool, now: str) -> ProcessRow:
-                    return analyze_process(client, p, prev, force, now, rules)
+                    return analyze_process(client, p, prev, force, now, rules, eventos, andamento_engine)
 
                 rows, novos = build_rows(previous, found, analyze, args.force, now)
             finally:
