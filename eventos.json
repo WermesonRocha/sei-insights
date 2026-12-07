@@ -1,0 +1,40 @@
+{
+  "limite_downloads": 2,
+  "series_ignoradas": [
+    "Extrato",
+    "Anexo",
+    "Anexos",
+    "Certidão",
+    "Certidao"
+  ],
+  "regras_arvore": [
+    {
+      "campo": "titulo",
+      "pattern": "Termo de Encerramento",
+      "andamento": "Termo de Encerramento ({data})"
+    },
+    {
+      "campo": "titulo",
+      "pattern": "Devolu[cç][aã]o|Retorno",
+      "andamento": "Retorno/devolução recebida ({data})"
+    },
+    {
+      "campo": "serie",
+      "pattern": "^Despacho$",
+      "somente_restrito": true,
+      "andamento": "Novo despacho (restrito, não lido) ({data})"
+    }
+  ],
+  "cumprimentos": [
+    {
+      "quando_situacao_anterior": "Aguardando retorno",
+      "quando_andamento_contem": "Retorno/devolução recebida",
+      "resultado": "cumprido: {andamento_base}"
+    },
+    {
+      "quando_situacao_anterior": "Pendente de assinatura",
+      "quando_ha_evento": true,
+      "resultado": "cumprido: Assinatura concluída ({data})"
+    }
+  ]
+}
