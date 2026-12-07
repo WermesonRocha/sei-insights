@@ -96,7 +96,7 @@
       "pendencia_curta": "Aguardando \\1 do destinatário"
     },
     {
-      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se|encaminho|remeto)\\s+(?:os\\s+autos\\s+)?para\\s+((?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o)(?:\\s+e\\s*,?\\s*(?:se\\s+de\\s+acordo\\s*,?\\s*)?(?:para\\s+)?(?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o))?)",
+      "pattern": "(?:en[ -]*caminha[ -]*se|en[ -]*caminham[ -]*se|remete[ -]*se|remetem[ -]*se|encaminho|remeto)\\s+(?:os\\s+autos\\s+)?para\\s+((?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o)(?:\\s+e\\s*,?\\s*(?:se\\s+de\\s+acordo\\s*,?\\s*)?(?:para\\s+)?(?:conhecimento|ci[êe]ncia|an[áa]lise|avalia[çc][ãa]o|aprecia[çc][ãa]o|delibera[çc][ãa]o|manifesta[çc][ãa]o|provid[êe]ncias?|ado[çc][ãa]o|valida[çc][ãa]o|pronunciamento|publica[çc][ãa]o))?(?:\\s+quanto\\s+[\\s\\S]{0,120}?)?)(?=\\s*,\\s*(?:bem\\s+como|e\\s+para|para\\s+que|visando)|\\.|\\s*$)",
       "situacao": "Encaminhado para \\1",
       "destino": "",
       "acao_esperada": "\\1",
