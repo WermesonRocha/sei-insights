@@ -11,8 +11,8 @@ logger = logging.getLogger("sei-insights")
 
 FIELDS = [
     "numero", "data_execucao", "data_ultimo_despacho", "situacao",
-    "destino", "acao_esperada", "pendencia_curta", "status_coleta",
-    "hash_ultimo_despacho", "link_process",
+    "andamento_apos_despacho", "destino", "acao_esperada", "pendencia_curta",
+    "status_coleta", "hash_ultimo_despacho", "link_process",
 ]
 
 CREATE_PROCESSES = (
@@ -34,6 +34,7 @@ class ProcessRow:
     status_coleta: str
     hash_ultimo_despacho: str
     link_process: str
+    andamento_apos_despacho: str = ""
 
 
 def despacho_hash(identificador: str) -> str:
@@ -52,12 +53,23 @@ class MirrorStore:
         self.conn = sqlite3.connect(str(self.db_path))
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute(CREATE_PROCESSES)
-        # Schema mudou (ex.: colunas removidas/renomeadas): recria a tabela
-        # para o espelho continuar sendo exatamente igual à planilha.
-        cols = [r[0] for r in self.conn.execute("PRAGMA table_info(processes)")]
+        cols = [r[1] for r in self.conn.execute("PRAGMA table_info(processes)")]
         if cols != FIELDS:
-            self.conn.execute("DROP TABLE processes")
-            self.conn.execute(CREATE_PROCESSES.replace("IF NOT EXISTS ", ""))
+            missing = [f for f in FIELDS if f not in cols]
+            removed = [c for c in cols if c not in FIELDS]
+            if missing and not removed:
+                # Aditivo: preserva snapshot (Nível 3 depende dele). ADD COLUMN
+                # só anexa ao fim fisicamente; a ordem lógica é FIELDS e o
+                # SELECT/INSERT nomeiam colunas explicitamente.
+                for col in missing:
+                    self.conn.execute(
+                        f"ALTER TABLE processes ADD COLUMN {col} TEXT DEFAULT ''"
+                    )
+            elif removed or (missing and removed):
+                # Mudança quebradora (renomeação/remoção): recria a tabela.
+                self.conn.execute("DROP TABLE processes")
+                self.conn.execute(CREATE_PROCESSES.replace("IF NOT EXISTS ", ""))
+            # else: mesmo conjunto, ordem física diferente -> no-op
         self.conn.commit()
 
     def close(self) -> None:
